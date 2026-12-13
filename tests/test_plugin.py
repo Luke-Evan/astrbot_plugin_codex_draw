@@ -62,6 +62,7 @@ def load_plugin(data_path):
         "astrbot.api": api,
         "astrbot.api.event": event_module,
         "astrbot.api.star": star,
+        "astrbot.core.star.session_plugin_manager": types.SimpleNamespace(SessionPluginManager=None),
         "astrbot.core.utils.astrbot_path": paths,
         "astrbot.api.message_components": components,
         "plugin_under_test": package,

@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import tempfile
+from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -19,7 +20,6 @@ os.environ["ASTRBOT_ROOT"] = tmp.name
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from astrbot.api.event import AstrMessageEvent
 from astrbot.api.message_components import At, Image, Plain, Reply
-from astrbot.core.astr_agent_tool_exec import FunctionToolExecutor
 from astrbot.core.pipeline.context_utils import call_event_hook
 from astrbot.core.platform.astrbot_message import AstrBotMessage, MessageMember
 from astrbot.core.platform.message_type import MessageType
@@ -28,11 +28,15 @@ from astrbot.core.platform.sources.aiocqhttp.aiocqhttp_message_event import (
     AiocqhttpMessageEvent,
 )
 from astrbot.core.provider.entities import ProviderRequest
-from astrbot.core.star.session_plugin_manager import SessionPluginManager
 from astrbot.core.star.star import star_map
 from astrbot.core.star.star_handler import EventType
 from astrbot.core.star.star_handler import star_handlers_registry as reg
 from astrbot.core.star.updater import _PluginUpdater
+
+try:
+    from astrbot.core.astr_agent_runtime.tool_executor import FunctionToolExecutor
+except ModuleNotFoundError:  # AstrBot 4.29
+    from astrbot.core.astr_agent_tool_exec import FunctionToolExecutor
 
 seq = itertools.count(100)
 
@@ -149,10 +153,15 @@ async def main():
         results = [r async for r in FunctionToolExecutor.execute(tool, rc, action=action, **params)]
         return results[0].content[0].text
 
-    try:
-        with patch(
+    session_store = (
+        patch(
             "astrbot.core.star.session_plugin_manager.sp.get_async", new=AsyncMock(return_value={})
-        ):
+        )
+        if mod.SessionPluginManager is not None
+        else nullcontext()
+    )
+    try:
+        with session_store:
             for event in [
                 Event("画只猫", False),
                 Event("画只猫", "all"),
@@ -164,10 +173,20 @@ async def main():
             settings["allow_group_images"] = False
             assert not (await hook(Event("画只猫"))).func_tool
             settings["allow_group_images"] = True
-            with patch.object(
-                SessionPluginManager, "is_plugin_enabled_for_session", new=AsyncMock(return_value=False)
+            for config in (
+                {"plugin_set": ["*"], "disabled_plugins": [name]},
+                {"plugin_set": []},
+                {"plugin_set": ["other"]},
             ):
-                assert not (await hook(Event("画只猫"))).func_tool
+                with patch.object(ctx, "get_config", return_value=config):
+                    assert not (await hook(Event("画只猫"))).func_tool
+            with patch.object(ctx, "get_config", return_value={"plugin_set": [name]}):
+                assert (await hook(Event("画只猫"))).func_tool
+            if mod.SessionPluginManager is not None:
+                with patch.object(
+                    mod.SessionPluginManager, "is_plugin_enabled_for_session", return_value=False
+                ):
+                    assert not (await hook(Event("画只猫"))).func_tool
             assert "没有明确" in await run(Event("能画画吗"), "create")
             assert "尚未生图" in await run(Event("定制一组贺卡"), "prepare")
             assert p.service.generate.await_count == 0

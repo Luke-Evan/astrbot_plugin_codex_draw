@@ -11,6 +11,14 @@ from astrbot.api.message_components import At, Image, Plain, Reply
 from astrbot.api.star import Context, Star
 from astrbot.core.utils.astrbot_path import get_astrbot_data_path
 
+try:
+    from astrbot.core.star.session_plugin_manager import SessionPluginManager
+except ModuleNotFoundError as exc:
+    if exc.name != "astrbot.core.star.session_plugin_manager":
+        raise
+    # AstrBot 4.30 includes the session's overrides in Context.get_config(umo).
+    SessionPluginManager = None
+
 from .codex_images.controls import Controls
 from .codex_images.dashboard import SHARED_KEY, DashboardController
 from .codex_images.drawing import RATIO_HELP, RATIOS
@@ -130,13 +138,15 @@ class CodexImagesPlugin(Star, Controls):
         return json.dumps(["draft", event.unified_msg_origin, caller])
 
     async def _enabled(self, umo):
-        from astrbot.core.star.session_plugin_manager import SessionPluginManager
-
         conf = self.context.get_config(umo)
         plugins = conf.get("plugin_set", ["*"])
-        return (
-            plugins == ["*"] or PLUGIN in plugins
-        ) and await SessionPluginManager.is_plugin_enabled_for_session(umo, PLUGIN)
+        if PLUGIN in conf.get("disabled_plugins", []):
+            return False
+        if "*" not in plugins and PLUGIN not in plugins:
+            return False
+        if SessionPluginManager is not None:
+            return await SessionPluginManager.is_plugin_enabled_for_session(umo, PLUGIN)
+        return True
 
     @filter.on_llm_request(priority=-80)
     async def invite(self, event: AstrMessageEvent, req):
