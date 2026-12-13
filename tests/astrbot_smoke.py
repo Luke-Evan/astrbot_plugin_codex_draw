@@ -20,6 +20,7 @@ os.environ["ASTRBOT_ROOT"] = tmp.name
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from astrbot.api.event import AstrMessageEvent
 from astrbot.api.message_components import At, Image, Plain, Reply
+from astrbot.core.agent.message import Message, TextPart
 from astrbot.core.pipeline.context_utils import call_event_hook
 from astrbot.core.platform.astrbot_message import AstrBotMessage, MessageMember
 from astrbot.core.platform.message_type import MessageType
@@ -37,6 +38,11 @@ try:
     from astrbot.core.astr_agent_runtime.tool_executor import FunctionToolExecutor
 except ModuleNotFoundError:  # AstrBot 4.29
     from astrbot.core.astr_agent_tool_exec import FunctionToolExecutor
+
+try:
+    from astrbot.core.agent.message import dump_messages
+except ImportError:  # AstrBot 4.29
+    from astrbot.core.agent.message import dump_messages_with_checkpoints as dump_messages
 
 seq = itertools.count(100)
 
@@ -140,9 +146,29 @@ async def main():
 
     async def hook(event):
         req = ProviderRequest(prompt=event.get_message_str(), system_prompt="persona", func_tool=None)
+        existing = TextPart(text="其他插件的内容")
+        req.extra_user_content_parts.append(existing)
         event.set_extra("_trace_persona_id", "mock")
         await call_event_hook(event, EventType.OnLLMRequestEvent, req)
+        assert req.system_prompt == "persona" and req.prompt == event.get_message_str()
+        assert req.extra_user_content_parts[0] is existing
+        if req.func_tool:
+            assert len(req.extra_user_content_parts) == 2
+            part = req.extra_user_content_parts[-1]
+            assert isinstance(part, TextPart) and part.text.startswith(mod.GUIDE)
+            assert part.model_dump_for_context()["_no_save"] is True
+            # Round-trip the SDK's actual request into the next turn's context.
+            message = Message.model_validate(await req.assemble_context())
+            assert dump_messages([message])[0]["content"] == [
+                {"type": "text", "text": req.prompt},
+                existing.model_dump(),
+            ]
+        else:
+            assert req.extra_user_content_parts == [existing]
         return req
+
+    def drawing_context(req):
+        return json.loads(req.extra_user_content_parts[-1].text.removeprefix(mod.GUIDE))
 
     async def run(event, action, **params):
         req = await hook(event)
@@ -192,12 +218,17 @@ async def main():
             assert p.service.generate.await_count == 0
             other = Event("我也来一张")
             other.message_obj.sender.user_id = "25"
-            otherreq = await hook(other)
-            assert "苹果包装" in otherreq.system_prompt and "定制一组贺卡" not in otherreq.system_prompt
+            assert drawing_context(await hook(other)) == {
+                "current": "我也来一张",
+                "series": "苹果包装和贺卡",
+                "pending": "",
+                "recent": "",
+            }
+            assert drawing_context(await hook(Event("继续")))["pending"] == "定制一组贺卡"
             othergroup = Event("我也来一张")
             othergroup.message_obj.group_id = "301"
             othergroup.session_id = "301"
-            assert "苹果包装" not in (await hook(othergroup)).system_prompt
+            assert not drawing_context(await hook(othergroup))["series"]
             event = Event("第一张写小鱼，祝你开心")
             assert "已收到" in await run(event, "create", prompt="苹果贺卡", ratio="9:16")
             assert "已收到" not in await run(event, "create", prompt="苹果贺卡")
@@ -207,6 +238,8 @@ async def main():
                 and p.service.generate.call_args.kwargs["ratio"] == "9:16"
             )
             assert "祝你开心" in p.service.generate.call_args.args[1]
+            assert drawing_context(await hook(Event("再来一张")))["recent"] == event.get_message_str()
+            assert not drawing_context(await hook(other))["recent"]
             assert fakebot.send_group_msg.await_count == 2
             caption, picture = fakebot.send_group_msg.await_args_list
             assert caption.kwargs["group_id"] == picture.kwargs["group_id"] == 200

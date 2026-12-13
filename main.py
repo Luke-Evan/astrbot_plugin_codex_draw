@@ -151,6 +151,7 @@ class CodexImagesPlugin(Star, Controls):
     @filter.on_llm_request(priority=-80)
     async def invite(self, event: AstrMessageEvent, req):
         """只在真实群 @ 或私聊的本轮工具集中添加本插件。"""
+        from astrbot.core.agent.message import TextPart
         from astrbot.core.agent.tool import ToolSet
 
         try:
@@ -177,7 +178,9 @@ class CodexImagesPlugin(Star, Controls):
         }
         event.set_extra(SCOPE, (caller, info))
         visible = {**info, "recent": previous.original[:450] if previous else ""}
-        req.system_prompt = (req.system_prompt or "") + GUIDE + json.dumps(visible, ensure_ascii=False)
+        req.extra_user_content_parts.append(
+            TextPart(text=GUIDE + json.dumps(visible, ensure_ascii=False)).mark_as_temp()
+        )
 
     async def _scope(self, event):
         caller = self._check(event)
