@@ -1,0 +1,164 @@
+{
+  "account_mode": {
+    "description": "绘图账号模式",
+    "type": "string",
+    "default": "shared",
+    "options": [
+      "shared",
+      "personal"
+    ],
+    "labels": [
+      "统一绘图账号",
+      "每人独立账号"
+    ],
+    "hint": "统一模式由后台管理员登录，可通过使用名单或“允许所有用户使用”控制聊天调用。"
+  },
+  "codex_command": {
+    "description": "Codex 可执行文件",
+    "type": "string",
+    "default": "codex",
+    "hint": "必须安装在 AstrBot 所在环境。Windows 请填写原生 codex.exe 完整路径。"
+  },
+  "model": {
+    "description": "Codex 调度模型",
+    "type": "string",
+    "default": "",
+    "hint": "留空使用 Codex 默认调度模型。可以在聊天里询问可用的绘图模型。"
+  },
+  "openai_api_enabled": {
+    "description": "允许切换到 OpenAI API 绘图",
+    "type": "bool",
+    "default": false,
+    "hint": "用量计入 API Key 所属的 OpenAI 项目。"
+  },
+  "openai_api_key": {
+    "description": "OpenAI API Key",
+    "type": "string",
+    "default": "",
+    "secret": true,
+    "hint": "填写 OpenAI 项目密钥。清空并保存即可移除密钥。"
+  },
+  "openai_image_model": {
+    "description": "OpenAI 图像模型",
+    "type": "string",
+    "default": "gpt-image-2.6-flare",
+    "hint": "在扩展页面的 OpenAI API 绘图设置中读取项目可见的图片模型并选择，或在此填写模型 ID。"
+  },
+  "openai_image_quality": {
+    "description": "OpenAI API 出图质量",
+    "type": "string",
+    "default": "medium",
+    "options": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "labels": [
+      "低",
+      "中",
+      "高"
+    ],
+    "hint": "质量和尺寸影响 API 用量。"
+  },
+  "gallery_enabled": {
+    "description": "将新出图存入临时图库",
+    "type": "bool",
+    "default": true,
+    "hint": "生成结果和提示词最多保留 7 天，仅 AstrBot 后台管理员可浏览。"
+  },
+  "allow_group_images": {
+    "description": "允许群聊绘图",
+    "type": "bool",
+    "default": false,
+    "hint": "开启后图片会发到请求所在群聊；账号操作仍仅限私聊。"
+  },
+  "allow_all_users": {
+    "description": "允许所有用户使用",
+    "type": "bool",
+    "default": false,
+    "hint": "开启后无需填写使用名单，所有能向机器人发送指令的用户都可使用。统一模式共用管理员账号的订阅额度；群聊仍需开启“允许群聊绘图”。"
+  },
+  "allowed_users": {
+    "description": "允许使用的用户",
+    "type": "list",
+    "default": [],
+    "hint": "开启“允许所有用户使用”时忽略此名单，关闭后恢复生效。格式为 平台实例ID:用户ID，可通过 /sid 的 Bot ID 和 UID 拼接。统一模式留空仅允许聊天管理员；独立模式留空允许所有用户使用自己的账号。"
+  },
+  "max_sessions": {
+    "description": "最大同时运行任务数",
+    "type": "int",
+    "default": 4,
+    "hint": "1–32，包含登录等待和绘图任务。每个用户同时只能运行一个任务。"
+  },
+  "request_timeout": {
+    "description": "协议请求超时（秒）",
+    "type": "int",
+    "default": 30
+  },
+  "login_timeout": {
+    "description": "登录等待超时（秒）",
+    "type": "int",
+    "default": 900
+  },
+  "generation_timeout": {
+    "description": "绘图超时（秒）",
+    "type": "int",
+    "default": 300
+  },
+  "max_image_mb": {
+    "description": "最大图片大小（MB）",
+    "type": "int",
+    "default": 20,
+    "hint": "1–30，适用于输入参考图和输出图片"
+  },
+  "max_prompt_chars": {
+    "description": "图片描述最大字符数",
+    "type": "int",
+    "default": 4000
+  },
+  "series_enabled": {
+    "description": "共享本群的系列创作主题",
+    "type": "bool",
+    "default": true
+  },
+  "enhance_prompt": {
+    "description": "优化绘图描述",
+    "type": "bool",
+    "default": true
+  },
+  "vision_enabled": {
+    "description": "使用视觉模型查看成图",
+    "type": "bool",
+    "default": true
+  },
+  "vision_provider": {
+    "description": "视觉模型提供商 ID（留空跟随会话）",
+    "type": "string",
+    "default": ""
+  },
+  "quote_reply": {
+    "description": "引用发起消息",
+    "type": "bool",
+    "default": true
+  },
+  "queue_notice": {
+    "description": "告知排队位置",
+    "type": "bool",
+    "default": true
+  },
+  "resume_queue": {
+    "description": "重启后恢复等待队列",
+    "type": "bool",
+    "default": true
+  },
+  "context_minutes": {
+    "description": "创作上下文有效期（分钟）",
+    "type": "int",
+    "default": 60
+  },
+  "history_days": {
+    "description": "任务历史保留天数",
+    "type": "int",
+    "default": 7
+  }
+}

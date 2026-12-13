@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Codex 绘图</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img class="brand-icon" src="./logo.png" alt="" width="43" height="43"><div><h1>Codex 绘图</h1><p>自然语言创作与任务管理</p></div><span class="version">v1.0.1</span></div>
+    <div class="connection"><span id="connection-dot" class="dot"></span><span id="connection-text">正在连接插件…</span></div>
+  </header>
+  <main>
+    <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+    <nav class="dashboard-nav" aria-label="绘图控制台">
+      <button id="open-workspace" type="button" aria-controls="workspace" aria-pressed="true">绘图设置</button>
+      <button id="open-jobs" type="button" aria-controls="jobs" aria-pressed="false" disabled>任务管理</button>
+      <button id="open-gallery" type="button" aria-controls="gallery" aria-pressed="false" disabled>图库</button>
+    </nav>
+    <div id="workspace" class="workspace">
+      <aside>
+        <section class="card account-card" aria-labelledby="account-title">
+          <div class="card-heading"><h3 id="account-title">账号认证</h3><span class="tag">订阅登录</span></div>
+          <div class="account-state"><span class="account-icon" aria-hidden="true">◎</span><div><strong id="account-status">等待连接</strong><span>机器人统一绘图账号</span></div><button id="refresh" class="icon-button" type="button" aria-label="刷新账号状态" title="刷新账号状态" disabled>↻</button></div>
+          <p id="account-message" class="muted">正在读取账号状态…</p>
+          <div id="device-panel" class="device-panel" hidden>
+            <label for="device-url">1. 在浏览器新标签页打开官方地址</label>
+            <div class="copy-row"><input id="device-url" readonly aria-label="官方登录地址"><button id="copy-url" type="button" class="small">复制</button></div>
+            <label for="device-code">2. 输入本次设备码</label>
+            <div class="copy-row"><input id="device-code" class="device-code" readonly aria-label="设备码"><button id="copy-code" type="button" class="small">复制</button></div>
+            <p class="muted">完成授权后，本页会自动更新。设备码过期后请重新获取。</p>
+          </div>
+          <button id="login" class="primary full" type="button" disabled>登录 Codex 订阅账号 <span aria-hidden="true">↗</span></button>
+          <div class="account-actions"><button id="cancel" type="button" disabled>取消当前任务</button><button id="logout" class="danger-text" type="button" disabled>退出账号</button></div>
+          <p class="privacy-note">在 OpenAI 官方页面完成授权。登录凭据保存在机器人服务器，不需要在聊天中发送密码。</p>
+          <p id="personal-note" class="mode-note" hidden>当前为独立账号模式。每位用户通过私聊请求登录 管理自己的账号；此卡片仍显示保留的统一账号。</p>
+        </section>
+        <section class="card quota-card" aria-labelledby="quota-title">
+          <div class="card-heading"><h3 id="quota-title">账号额度</h3><button id="refresh-quota" type="button" class="small" disabled>刷新额度</button></div>
+          <p id="quota-status" class="muted" role="status">登录后点击刷新额度。</p>
+          <div id="quota-content"></div>
+          <p class="muted footnote">显示上次查询快照，任务结束后可手动刷新。账号额度不能换算为剩余图片张数。</p>
+        </section>
+        <section class="card" aria-labelledby="overview-title">
+          <div class="card-heading"><h3 id="overview-title">运行概览</h3><span class="live-label">实时</span></div>
+          <dl class="overview"><div><dt>当前模式</dt><dd id="mode-summary">—</dd></div><div><dt>允许使用</dt><dd id="users-summary">—</dd></div><div><dt>正在运行</dt><dd id="tasks-summary">—</dd></div><div><dt>群聊绘图</dt><dd id="group-summary">—</dd></div></dl>
+          <p class="muted footnote">订阅用量与图像权限以 Codex 实际返回为准。</p>
+        </section>
+      </aside>
+      <div class="content">
+        <section class="card settings-card" aria-labelledby="settings-title">
+          <div class="settings-header"><div><h3 id="settings-title">绘图设置</h3><p class="muted">保存后对新任务生效，无需重启插件。</p></div><span id="save-state" class="save-state">正在读取</span></div>
+          <form id="settings-form">
+            <fieldset id="settings-fields" disabled>
+              <div class="section-label"><span>01</span><h4>账号与访问</h4></div>
+              <div class="field"><label for="account_mode">账号模式</label><select id="account_mode" name="account_mode"><option value="shared">统一绘图账号 · 管理员登录</option><option value="personal">每人独立账号 · 用户私聊登录</option></select><p class="hint">统一模式下，允许的聊天用户共享此账号的订阅额度。独立模式会继续使用各自原有的账号。</p></div>
+              <label class="toggle-row all-users-toggle" for="allow_all_users"><span><strong>允许所有用户使用</strong><small>开启后无需逐个添加用户。统一账号模式下，所有调用共用该账号的订阅额度。</small></span><input id="allow_all_users" name="allow_all_users" type="checkbox" role="switch"></label>
+              <div class="field"><div class="label-line"><label for="allowed_users">允许使用的用户</label><span>每行一项</span></div><textarea id="allowed_users" name="allowed_users" rows="4" placeholder="qq_bot:123456789&#10;telegram_bot:987654321" spellcheck="false"></textarea><p id="allowlist-hint" class="hint">格式：平台实例ID:用户ID，用 /sid 的 Bot ID 和 UID 拼接。未开启所有用户时，统一模式名单为空仅管理员可用。</p></div>
+              <label class="toggle-row" for="allow_group_images"><span><strong>允许群聊绘图</strong><small>生成的图片将直接发送到发起请求的群聊。</small></span><input id="allow_group_images" name="allow_group_images" type="checkbox" role="switch"></label>
+              <label class="toggle-row gallery-toggle" for="gallery_enabled"><span><strong>将新出图存入临时图库</strong><small>图片和提示词最多保留 7 天，供 AstrBot 后台管理员浏览。</small></span><input id="gallery_enabled" name="gallery_enabled" type="checkbox" role="switch"></label>
+              <div class="divider"></div>
+              <div class="section-label"><span>02</span><h4>创作与队列</h4></div>
+              <p class="hint">群聊每一轮都要 @机器人。每人可继续修改自己的作品，不设每日次数上限。统一账号逐张处理。</p>
+              <label class="toggle-row" for="series_enabled"><span><strong>群内接力创作</strong><small>共享系列的设计要求。个人参考图不在群成员之间自动传递。</small></span><input type="checkbox" role="switch" id="series_enabled"></label>
+              <label class="toggle-row" for="enhance_prompt"><span><strong>优化构图与风格</strong><small>保留原始需求，添加聊天模型的构图建议。</small></span><input type="checkbox" role="switch" id="enhance_prompt"></label>
+              <label class="toggle-row" for="vision_enabled"><span><strong>查看完成的图片</strong><small>将成图与需求交给视觉模型检查并配文。视觉服务不可用时直接回图。</small></span><input type="checkbox" role="switch" id="vision_enabled"></label>
+              <label class="toggle-row" for="quote_reply"><span><strong>引用原消息</strong><small>在 QQ 中引用发起请求的消息交付成图。</small></span><input type="checkbox" role="switch" id="quote_reply"></label>
+              <label class="toggle-row" for="queue_notice"><span><strong>告知排队位置</strong><small>提交时让聊天模型告知前方任务数。</small></span><input type="checkbox" role="switch" id="queue_notice"></label>
+              <label class="toggle-row" for="resume_queue"><span><strong>重启后恢复等待任务</strong><small>已开始但未结束的任务标为中断，不自动重试。</small></span><input type="checkbox" role="switch" id="resume_queue"></label>
+              <div class="field"><label for="vision_provider">视觉模型提供商 ID</label><input id="vision_provider" maxlength="2048" placeholder="留空则跟随本会话的聊天模型"></div>
+              <div class="two-columns"><div class="field"><label for="context_minutes">创作上下文（分钟）</label><input type="number" id="context_minutes" min="1" max="1440" required></div><div class="field"><label for="history_days">任务历史（天）</label><input type="number" id="history_days" min="1" max="30" required></div></div>
+              <p class="hint">任务历史包含发起人、需求与提示词。用于重画的图片独立缓存至上下文过期或容量上限。关闭图库不会关闭这些功能。</p>
+              <div class="divider"></div><div class="section-label"><span>03</span><h4>生成与连接</h4></div>
+              <div class="field"><label for="codex_command">Codex 可执行文件</label><input id="codex_command" name="codex_command" placeholder="codex" required maxlength="2048" spellcheck="false"><p class="hint">填写 AstrBot 所在机器或容器内的路径。Windows 请填写原生 codex.exe 的完整路径。</p></div>
+              <div class="field"><label for="model">默认调度模型 <span class="optional">可选</span></label><input id="model" name="model" placeholder="留空，使用 Codex 默认模型" maxlength="2048" spellcheck="false"><p class="hint">用户可直接询问绘图模型并按编号切换。图生图需要模型支持图片输入，实际出图权限以调用结果为准。</p></div>
+              <div class="two-columns"><div class="field"><label for="generation_timeout">绘图超时 <span class="unit">秒</span></label><input id="generation_timeout" name="generation_timeout" type="number" min="30" max="1800" step="1" required></div><div class="field"><label for="max_prompt_chars">描述长度上限 <span class="unit">字符</span></label><input id="max_prompt_chars" name="max_prompt_chars" type="number" min="1" max="16000" step="1" required></div></div>
+              <details id="advanced"><summary>高级设置 <span>并发、登录超时与图片大小</span></summary><div class="two-columns advanced-grid">
+                <div class="field"><label for="max_sessions">最大任务数</label><input id="max_sessions" name="max_sessions" type="number" min="1" max="32" step="1" required><p class="hint">统一账号同时只处理一个任务。</p></div>
+                <div class="field"><label for="request_timeout">请求超时 <span class="unit">秒</span></label><input id="request_timeout" name="request_timeout" type="number" min="5" max="120" step="1" required></div>
+                <div class="field"><label for="login_timeout">登录等待 <span class="unit">秒</span></label><input id="login_timeout" name="login_timeout" type="number" min="30" max="1800" step="1" required></div>
+                <div class="field"><label for="max_image_mb">图片大小上限 <span class="unit">MB</span></label><input id="max_image_mb" name="max_image_mb" type="number" min="1" max="30" step="1" required></div>
+              </div></details>
+              <div class="divider"></div>
+              <div class="section-label"><h4>OpenAI API 绘图</h4></div>
+              <div class="field">
+                <label class="toggle-row" for="openai_api_enabled"><span><strong>允许切换到 API 模式</strong><small>用户可在聊天中请求切换到 API。出图按 OpenAI API 项目用量计费。</small></span><input id="openai_api_enabled" name="openai_api_enabled" type="checkbox" role="switch"></label>
+              </div>
+              <div class="field">
+                <label for="openai_api_key">OpenAI API Key</label>
+                <input id="openai_api_key" type="password" maxlength="2048" autocomplete="new-password" spellcheck="false" aria-describedby="openai-key-status">
+                <p id="openai-key-status" class="hint" role="status"></p>
+                <label id="clear-openai-key-row" for="clear-openai-key" class="clear-openai-key" hidden>
+                  <input id="clear-openai-key" type="checkbox"> 清除已保存的密钥
+                </label>
+              </div>
+              <div class="two-columns openai-model-fields">
+                <div class="field">
+                  <label for="openai_image_model">图像模型</label>
+                  <div class="openai-model-control">
+                    <select id="openai_image_model" name="openai_image_model" aria-describedby="openai-model-status" required></select>
+                    <button id="refresh-openai-models" type="button" aria-controls="openai_image_model" disabled>刷新模型</button>
+                  </div>
+                  <p id="openai-model-status" class="hint" role="status">保存 API Key 后可读取图片模型。</p>
+                </div>
+                <div class="field"><label for="openai_image_quality">出图质量</label><select id="openai_image_quality" name="openai_image_quality"><option value="low">低</option><option value="medium">中</option><option value="high">高</option></select></div>
+              </div>
+            </fieldset>
+            <div class="form-footer"><p>有任务运行时，请先等待完成再保存。</p><div><button id="reset" type="button" disabled>还原修改</button><button id="save" type="submit" class="primary" disabled>保存设置</button></div></div>
+          </form>
+        </section>
+        <section class="quick-start"><div class="quick-icon">✎</div><div><h3>在群里试一试</h3><p>每一轮都要 @机器人。可以附上或引用一张参考图。</p><code>帮我画一只窗边看书的橘猫</code><p>也可以继续说“把刚才的背景换成雪山”，或询问绘图额度和排队进度。</p></div></section>
+      </div>
+    </div>
+    <section id="jobs" aria-labelledby="jobs-title" hidden>
+      <div class="card job-head">
+        <div class="job-top">
+          <div><h2 id="jobs-title">任务管理 <span id="job-state" class="tag"></span></h2><p class="muted" id="job-sync" role="status"></p></div>
+          <div class="job-actions"><button type="button" id="jobs-refresh">刷新</button><button type="button" id="jobs-toggle">暂停队列</button>
+          <button type="button" id="jobs-clear">清空等待</button><button type="button" id="jobs-stop" class="danger-text">紧急停止</button></div>
+        </div>
+        <div id="job-stats"></div>
+        <p class="muted">暂停只影响排队中的任务。停止生成后，上游仍可能计入已发生的用量。已经开始发送的图片无法撤回。</p>
+      </div>
+      <section class="card job-list"><h3>进行中</h3><div id="job-running"></div></section>
+      <section class="card job-list"><h3>等待队列</h3><div id="job-waiting"></div></section>
+      <section class="card job-list">
+        <div class="job-top"><h3>历史任务</h3><div class="job-actions"><button type="button" class="small" id="job-prev">上一页</button><span id="job-page"></span><button type="button" class="small" id="job-next">下一页</button></div></div>
+        <div id="job-history"></div>
+      </section>
+      <dialog id="job-details"><div class="job-top"><h3 id="job-title"></h3><button type="button" id="job-close">关闭</button></div><div id="job-detail-body"></div></dialog>
+      <dialog id="job-confirm"><h3>请确认操作</h3><p id="job-warning"></p><div class="job-actions"><button id="job-back" type="button">返回</button><button class="primary" id="job-proceed" type="button">确认</button></div></dialog>
+    </section>
+    <section id="gallery" class="card gallery" aria-labelledby="gallery-title" hidden>
+      <header class="gallery-heading">
+        <div>
+          <h2 id="gallery-title">临时图库</h2>
+          <p class="muted">出图最多保留 7 天，最近生成的图片排在前面。</p>
+        </div>
+        <button id="gallery-refresh" type="button">刷新</button>
+      </header>
+      <div class="gallery-filters">
+        <input id="gallery-search" type="search" aria-label="搜索图库" placeholder="搜索提示词或模型" maxlength="200">
+        <select id="gallery-backend" aria-label="绘图模式">
+          <option value="">全部模式</option>
+          <option value="codex">Codex 订阅</option>
+          <option value="api">OpenAI API</option>
+        </select>
+      </div>
+      <p id="gallery-status" class="muted gallery-status" role="status"></p>
+      <div id="gallery-grid" class="gallery-grid"></div>
+      <nav id="gallery-pages" class="gallery-pages" aria-label="图库分页" hidden>
+        <button id="gallery-prev" type="button">上一页</button>
+        <span id="gallery-page-number"></span>
+        <button id="gallery-next" type="button">下一页</button>
+      </nav>
+    </section>
+    <dialog id="gallery-dialog" aria-labelledby="gallery-preview-title">
+      <div class="gallery-dialog-heading">
+        <h3 id="gallery-preview-title">图片预览</h3>
+        <form method="dialog"><button type="submit">关闭</button></form>
+      </div>
+      <img id="gallery-preview-image" alt="生成的图片">
+      <div class="gallery-dialog-details">
+        <p id="gallery-preview-meta" class="muted"></p>
+        <p id="gallery-preview-prompt"></p>
+        <p id="gallery-preview-status" class="muted" role="status"></p>
+        <button id="gallery-download" type="button">下载原图</button>
+      </div>
+    </dialog>
+    <footer class="page-footer">Codex 绘图 · AstrBot 扩展功能 <span>账号由管理员管理，创意由你开始。</span></footer>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

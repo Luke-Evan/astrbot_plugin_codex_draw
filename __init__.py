@@ -1,0 +1,1 @@
+"""AstrBot Codex Draw plugin."""

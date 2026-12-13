@@ -1,0 +1,9 @@
+AstrBot Codex Draw
+Copyright 2026 Luke-Evan (modifications)
+
+This project includes code from astrbot_plugin_codex_images by snowy,
+used with permission.
+https://github.com/3070476390/astrbot_plugin_codex_images
+
+Changes include natural-language drawing, group series, image review,
+a persistent task queue, and a dashboard for managing jobs.
