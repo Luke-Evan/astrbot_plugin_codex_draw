@@ -37,7 +37,7 @@ class DashboardController:
 
     def state(self):
         return {
-            "version": "1.0.1",
+            "version": "1.0.2",
             "settings": self._config_values(),
             "account": dict(self.account),
             "openai_key_configured": bool(self.service.settings.openai_api_key),

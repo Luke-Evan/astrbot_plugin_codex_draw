@@ -67,7 +67,7 @@ class AppServer:
         self.stderr_reader = asyncio.create_task(self._drain_stderr())
         try:
             await self.request("initialize", {
-                "clientInfo": {"name": "astrbot_codex_draw", "version": "1.0.1"},
+                "clientInfo": {"name": "astrbot_codex_draw", "version": "1.0.2"},
                 "capabilities": {"experimentalApi": True},
             })
             await self._write({"method": "initialized", "params": {}})
