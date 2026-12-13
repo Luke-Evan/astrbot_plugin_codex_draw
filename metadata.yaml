@@ -5,6 +5,12 @@ version: v1.0.1
 author: Luke-Evan
 repo: https://github.com/Luke-Evan/astrbot_plugin_codex_draw
 category: media
+tags:
+  - Codex
+  - AI绘图
+  - 文生图
+  - 图生图
+  - 图片编辑
 support_platforms:
   - aiocqhttp
 astrbot_version: ">=4.29.4,<5"
