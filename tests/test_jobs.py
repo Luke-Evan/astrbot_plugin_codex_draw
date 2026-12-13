@@ -1,12 +1,17 @@
 import asyncio
+import sys
 import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
-from unittest.mock import AsyncMock
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
 
 from codex_images.errors import PluginError
-from codex_images.jobs import JobQueue, Request
+
+api = SimpleNamespace(logger=Mock())
+with patch.dict(sys.modules, {"astrbot.api": api}):
+    from codex_images.jobs import JobQueue, Request
 
 BASE = Request(
     "group",
@@ -158,9 +163,11 @@ class Jobs(unittest.IsolatedAsyncioTestCase):
 
     async def test_retry_explicit_only(self):
         self.work.side_effect = [ValueError("sensitive error"), (b"result", "", "")]
+        api.logger.reset_mock()
         n = self.q.enqueue(BASE)
         self.q.start()
         await self.wait(lambda: self.q.state(n) == "failed")
+        api.logger.warning.assert_called_once_with("绘图 #%s 未完成 (%s)", n, "ValueError")
         self.assertNotIn("sensitive", str(self.q.snapshot()))
         self.work.assert_awaited_once()
         with self.assertRaises(PluginError):

@@ -1,11 +1,10 @@
 """Adapter tests with minimal AstrBot doubles; no running bot required."""
 
 import importlib.util
-import logging
 import sys
 import types
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 class Image:
@@ -44,7 +43,7 @@ class FakeStar:
 def load_plugin(data_path):
     api = types.ModuleType("astrbot.api")
     api.AstrBotConfig = dict
-    api.logger = logging.getLogger("test")
+    api.logger = Mock()
     event_module = types.ModuleType("astrbot.api.event")
     event_module.AstrMessageEvent = object
     event_module.filter = types.SimpleNamespace(on_llm_request=lambda *a, **k: lambda f: f)

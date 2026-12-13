@@ -3,15 +3,15 @@
 import asyncio
 import contextvars
 import json
-import logging
 import sqlite3
 import time
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
+from astrbot.api import logger
+
 from .errors import PluginError
 
-log = logging.getLogger("astrbot")
 ACTIVE = ("queued", "running", "reviewing", "sending")
 RETRYABLE = ("failed", "interrupted")
 
@@ -207,7 +207,7 @@ class JobQueue:
                         keys.add(req.key)
                         task.add_done_callback(lambda t, number=n: self._finished(number, t))
             except Exception as exc:
-                log.error("绘图排队异常 (%s)", type(exc).__name__)
+                logger.error("绘图排队异常 (%s)", type(exc).__name__)
             try:
                 await asyncio.wait_for(self.wake.wait(), 2)
             except TimeoutError:
@@ -216,7 +216,7 @@ class JobQueue:
     def _finished(self, n, task):
         self.live.pop(n, None)
         if not task.cancelled() and task.exception():
-            log.error("绘图任务异常 #%s (%s)", n, type(task.exception()).__name__)
+            logger.error("绘图任务异常 #%s (%s)", n, type(task.exception()).__name__)
         self.wake.set()
 
     def state(self, n):
@@ -254,12 +254,12 @@ class JobQueue:
             reason = (
                 str(exc) if isinstance(exc, PluginError) else "任务未完成，请检查服务连接和绘图配置。"
             )
-            log.warning("绘图 #%s 未完成 (%s)", n, type(exc).__name__)
+            logger.warning("绘图 #%s 未完成 (%s)", n, type(exc).__name__)
             self.finish(n, "failed", reason)
             try:
                 await asyncio.wait_for(self.failed(req, reason), 15)
             except Exception:
-                log.warning("绘图失败通知未送达 #%s", n)
+                logger.warning("绘图失败通知未送达 #%s", n)
 
     def cancel(self, n):
         state = self.state(n)
